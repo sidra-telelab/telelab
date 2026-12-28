@@ -1,7 +1,7 @@
 
       <?php
 include 'connect.php';
-$user_id = 1;
+$user_id = $_SESSION['user_id'];
 $message = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {

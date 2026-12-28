@@ -1,4 +1,6 @@
 <?php
+session_start();
+if (($_SESSION['role'] ?? '') != 'doctor') { header("Location: login.php"); exit; }
 include 'connect.php';
 $message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
