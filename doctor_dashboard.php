@@ -1,17 +1,15 @@
 <?php
 include 'connect.php';
 $message = "";
-
-// عند قيام الطبيب بإرسال توصية طبية
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $patient_id = intval($_POST['patient_id']);
     $note = $_POST['doctor_note'];
+    $report_id = !empty($_POST['report_id']) ? intval($_POST['report_id']) : null;
 
-    $stmt = $conn->prepare("INSERT INTO consultations (user_id, doctor_note) VALUES (?, ?)");
-    $stmt->bind_param("is", $patient_id, $note);
-    
+    $stmt = $conn->prepare("INSERT INTO consultations (user_id, doctor_note, report_id) VALUES (?, ?, ?)");
+    $stmt->bind_param("isi", $patient_id, $note, $report_id);
     if ($stmt->execute()) {
-        $message = "<div style='background:#28a745; color:white; padding:15px; border-radius:8px; margin-bottom:20px; font-weight:bold;'>✅ تم إرسال التوصية الطبية للمريض بنجاح!</div>";
+        $message = "<div style='background:#28a745; color:white; padding:15px; border-radius:8px;'>✅ تم إرسال رد الطبيب</div>";
     }
 }
 ?>
@@ -70,31 +68,34 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
         ?>
     </table>
-
-    <h3>🧪 أحدث تحاليل الدم والفيتامينات</h3>
-    <table>
-        <tr>
-            <th>اسم المريض</th>
-            <th>الفحص</th>
-            <th>النتيجة</th>
-            <th>التفسير</th>
-            <th>التاريخ</th>
-        </tr>
-        <?php
-        $sql_labs = "SELECT users.full_name, lab_reports.* FROM lab_reports JOIN users ON lab_reports.user_id = users.id ORDER BY lab_reports.id DESC";
-        $res_labs = $conn->query($sql_labs);
-        while ($row = $res_labs->fetch_assoc()) {
-            echo "<tr>
-                    <td><strong>{$row['full_name']}</strong></td>
-                    <td>{$row['test_name']}</td>
-                    <td>{$row['result_value']}</td>
-                    <td>{$row['evaluation']}</td>
-                    <td>{$row['created_at']}</td>
-                  </tr>";
-        }
-        ?>
-    </table>
-
+<h3>🧪 أحدث تحاليل الدم والفيتامينات</h3>
+<table>
+<tr><th>اسم المريض</th><th>الفحص</th><th>النتيجة</th><th>التفسير</th><th>التاريخ</th><th>رد الطبيب</th></tr>
+<?php
+$res_labs = $conn->query("SELECT users.full_name, lab_reports.*,
+    (SELECT doctor_note FROM consultations WHERE report_id = lab_reports.id ORDER BY id DESC LIMIT 1) AS reply
+    FROM lab_reports JOIN users ON lab_reports.user_id = users.id
+    ORDER BY lab_reports.created_at DESC");
+while ($row = $res_labs->fetch_assoc()) {
+?>
+<tr>
+    <td><strong><?= htmlspecialchars($row['full_name']) ?></strong></td>
+    <td><?= htmlspecialchars($row['test_name']) ?></td>
+    <td><?= $row['result_value'] ?></td>
+    <td><?= htmlspecialchars($row['evaluation']) ?></td>
+    <td><?= $row['created_at'] ?></td>
+    <td>
+        <p><?= htmlspecialchars($row['reply'] ?? '') ?></p>
+        <form method="POST">
+            <input type="hidden" name="patient_id" value="<?= $row['user_id'] ?>">
+            <input type="hidden" name="report_id" value="<?= $row['id'] ?>">
+            <textarea name="doctor_note" required placeholder="اكتب شرحك"></textarea>
+            <button type="submit">إرسال</button>
+        </form>
+    </td>
+</tr>
+<?php } ?>
+</table>
     <div class="note-box">
         <h3>✍️ إرسال توصية طبية للمريض (سدرة)</h3>
         <form method="POST">

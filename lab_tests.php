@@ -1,4 +1,5 @@
-<?php
+
+      <?php
 include 'connect.php';
 $user_id = 1;
 $message = "";
@@ -6,56 +7,33 @@ $message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $test_name = $_POST['test_name'];
     $val = floatval($_POST['result_value']);
-    
-    // خوارزمية تفسير تحاليل الدم والفيتامينات
-    if ($test_name == "Vitamin D") {
-        if ($val < 20) {
-            $eval = "⚠️ نقص حاد (المعدل الطبيعي: 30 - 100 ng/mL) - يُنصح بمراجعة طبيب لأخذ جرعة تعويضية.";
+    $ranges = [
+        "Vitamin D" => [30, 100, "ng/mL"],
+        "Vitamin B12" => [200, 900, "pg/mL"],
+        "Hemoglobin (قوة الدم)" => [12, 16, "g/dL"],
+        "Ferritin (مخزون الحديد)" => [15, 150, "ng/mL"],
+    ];
+    if (isset($ranges[$test_name])) {
+        [$min, $max, $unit] = $ranges[$test_name];
+        if ($val < $min) {
+            $eval = "⚠️ أقل من الطبيعي، راجع الطبيب";
             $color = "#dc3545";
-        } elseif ($val < 30) {
-            $eval = "⚡ نقص بسيط (المعدل الطبيعي: 30 - 100 ng/mL) - يُنصح بالتعرض للشمس ومكملات خفيفة.";
-            $color = "#ffc107";
+        } elseif ($val > $max) {
+            $eval = "⚡ أعلى من الطبيعي، راجع الطبيب";
+            $color = "#e0a800";
         } else {
-            $eval = "✅ مستوى ممتاز وطبيعي.";
+            $eval = "✅ ضمن الطبيعي";
             $color = "#28a745";
         }
-    } elseif ($test_name == "Vitamin B12") {
-        if ($val < 200) {
-            $eval = "⚠️ نقص في فيتامين B12 (الطبيعي: 200 - 900 pg/mL) - قد يسبب تعباً وتنميلاً.";
-            $color = "#dc3545";
-        } else {
-            $eval = "✅ مستوى طبيعي ومستقر.";
-            $color = "#28a745";
+        $stmt = $conn->prepare("INSERT INTO lab_reports (user_id, test_name, result_value, evaluation, unit, normal_min, normal_max) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("isdssdd", $user_id, $test_name, $val, $eval, $unit, $min, $max);
+        if ($stmt->execute()) {
+            $message = "<div style='background:$color; color:white; padding:15px; border-radius:8px; margin-bottom:20px;'>$eval ($min - $max $unit)</div>";
         }
-    } elseif ($test_name == "Hemoglobin (قوة الدم)") {
-        if ($val < 12) {
-            $eval = "⚠️ انخفاض في الهيموغلوبين / فقر دم (الطبيعي: 12 - 16 g/dL).";
-            $color = "#dc3545";
-        } elseif ($val > 16.5) {
-            $eval = "⚡ ارتفاع في نسبة الهيموغلوبين - يُنصح بشرب الماء ومراجعة الطبيب.";
-            $color = "#ffc107";
-        } else {
-            $eval = "✅ قوة الدم طبيعية تماماً.";
-            $color = "#28a745";
-        }
-    } elseif ($test_name == "Ferritin (مخزون الحديد)") {
-        if ($val < 15) {
-            $eval = "⚠️ نقص في مخزون الحديد (الطبيعي: 15 - 150 ng/mL).";
-            $color = "#dc3545";
-        } else {
-            $eval = "✅ مخزون الحديد طبيعي.";
-            $color = "#28a745";
-        }
-    }
-
-    $stmt = $conn->prepare("INSERT INTO lab_reports (user_id, test_name, result_value, evaluation) VALUES (?, ?, ?, ?)");
-    $stmt->bind_param("isds", $user_id, $test_name, $val, $eval);
-    
-    if ($stmt->execute()) {
-        $message = "<div style='background:$color; color:white; padding:15px; border-radius:8px; margin-bottom:20px; font-weight:bold;'>النتيجة: $eval</div>";
     }
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -110,24 +88,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <h3>📋 سجل التحاليل المخبرية السابقة</h3>
     <table>
-        <tr>
-            <th>اسم الفحص</th>
-            <th>النتيجة</th>
-            <th>التفسير الطبي</th>
-            <th>التاريخ</th>
-        </tr>
-        <?php
-        $result = $conn->query("SELECT * FROM lab_reports WHERE user_id = $user_id ORDER BY id DESC");
-        while ($row = $result->fetch_assoc()) {
-            echo "<tr>
-                    <td>{$row['test_name']}</td>
-                    <td>{$row['result_value']}</td>
-                    <td>{$row['evaluation']}</td>
-                    <td>{$row['created_at']}</td>
-                  </tr>";
-        }
-        ?>
-    </table>
+<tr><th>اسم الفحص</th><th>النتيجة</th><th>التفسير الطبي</th><th>التاريخ</th><th>رد الطبيب</th></tr>
+<?php
+$result = $conn->query("SELECT lab_reports.*,
+    (SELECT doctor_note FROM consultations WHERE report_id = lab_reports.id ORDER BY id DESC LIMIT 1) AS reply
+    FROM lab_reports WHERE user_id = $user_id ORDER BY id DESC");
+while ($row = $result->fetch_assoc()) {
+?>
+<tr>
+    <td><?= htmlspecialchars($row['test_name']) ?></td>
+    <td><?= $row['result_value'] ?></td>
+    <td><?= htmlspecialchars($row['evaluation']) ?></td>
+    <td><?= $row['created_at'] ?></td>
+    <td><?= htmlspecialchars($row['reply'] ?? 'بانتظار الطبيب') ?></td>
+</tr>
+<?php } ?>
+</table>
 </div>
 
 </body>
