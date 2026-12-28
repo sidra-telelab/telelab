@@ -1,7 +1,8 @@
 <?php
 include 'connect.php';
-$user_id = 1; 
-$message = "";
+session_start();
+if (($_SESSION['role'] ?? '') != 'patient') { header("Location: login.php"); exit; }
+$user_id = $_SESSION['user_id'];$message = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $sys = intval($_POST['systolic']);
