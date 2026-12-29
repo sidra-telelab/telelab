@@ -42,8 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <div class="container">
     <div class="top-bar">
         <h2>👨‍⚕️ لوحة تحكم الطبيب - المتابعة عن بُعد</h2>
-        <a href="dashboard.php" class="btn-patient">الانتقال لواجهة المريض</a>
-    </div>
+<a href="logout.php" class="btn-patient">تسجيل خروج</a>    </div>
 
     <?php echo $message; ?>
 

@@ -49,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     </style>
 </head>
 <body>
-
+<p style="text-align:center"><a href="logout.php">تسجيل خروج</a></p>
 <div class="container">
     <h2>🩺 تسجيل قراءات الضغط والسكر عن بُعد</h2>
     
